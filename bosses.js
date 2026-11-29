@@ -155,7 +155,7 @@ const CHIM=`<svg viewBox="0 0 3444 2560" preserveAspectRatio="xMidYMid meet"><g 
 <g mask="url(#cmBodyM)"><use href="#cmShape"/></g>
 <g id="cmWingL">${_cu('wlI')}<g id="cmElbL">${_cu('wlO')}</g></g>
 <g id="cmWingR">${_cu('wrI')}<g id="cmElbR">${_cu('wrO')}</g></g>
-<g id="cmHead">${_cu('h')}<g id="cmEye" transform="translate(1700,498)"><circle r="230" fill="url(#cmGlow)"/>${Array.from({length:12},()=>'<line stroke="#ff2a1a" stroke-width="34" stroke-linecap="round"/>').join('')}<circle r="46" fill="#ff2a1a"/><circle cx="-12" cy="-12" r="16" fill="#fff" opacity=".9"/></g></g>
+<g id="cmHead">${_cu('h')}<g id="cmEye" transform="translate(1700,498)"><circle r="78" fill="url(#cmGlow)" opacity=".4"/>${Array.from({length:8},()=>'<line stroke="#ff2a1a" stroke-width="15" stroke-linecap="butt"/><line stroke="#ffd2c8" stroke-width="5" stroke-linecap="butt"/>').join('')}<circle r="30" fill="#ff2a1a"/><circle r="13" fill="#ffe9e2"/></g></g>
 </g></svg>`;
 const CHIM_ICON=`<svg viewBox="0 0 3444 2560"><use href="#cmShape"/></svg>`;
 const bossMarkup=t=>t==='chimera'?CHIM:BOSS;
@@ -241,14 +241,14 @@ function plan(ev){
  if(!tg.size&&!B.cz.length&&!B.sm.length&&!B.guard&&!(k==='F'&&B.n%2))hitT(cnt);
  B.tg=[...tg];if(B.tg.length)ev.push(`⚠ marca ${B.tg.length} casillas${B.tk==='push'?' (onda de empuje)':B.tk==='sweep'?' (barrido)':a==='cr'?' (cruz)':''}`)}
 async function endRound(){
- const B=S.boss,ev=[];let dead=0;B.n++;busy=1;B.guard=0;
+ const B=S.boss,ev=[];let dead=0;B.n++;B.hitN=0;busy=1;B.guard=0;
  for(const j in B.cur)if(--B.cur[j]<=0)delete B.cur[j];
  if(B.tg.length){
   if(B.shield){B.shield=0;await shieldFx();ev.push('🛡 el escudo absorbe el ataque');B.tg=[]}
   else{const T=B.tg,K=B.tk;await warnCine(T,K);await atkAnim(T,K);await camBack();
-   for(const i of T){const p=S.b[i];if(!p||p.c!=='w')continue;
+   for(const i of T){const p=S.b[i];if(!p||p.c!=='w')continue;B.hitN++;
     if(p.g){p.g=0;ev.push(`🛡 la protección salva a ${NAME[p.t]} en ${sqn(i)}`);continue}
-    if(K==='push'){const j=i+8;if(i<56&&!S.b[j]){S.b[j]=p;S.b[i]=null;ev.push(`🌊 empuja ${NAME[p.t]} a ${sqn(j)}`)}}
+    if(K==='push'||K==='gust'){const j=i+8;if(i<56&&!S.b[j]){S.b[j]=p;S.b[i]=null;ev.push(`🌊 empuja ${NAME[p.t]} a ${sqn(j)}`)}}
     else{S.b[i]=null;ev.push(`💥 destruye ${NAME[p.t]} en ${sqn(i)}`);if(p.t==='K')dead=1}}
    B.tg=[];render()}}
  B.tg=[];
@@ -263,7 +263,7 @@ async function endRound(){
   let best=null,bd=99;
   for(let dr=0;dr<=1;dr++)for(let dc=-2;dc<=2;dc++){const nr=B.r+dr,nc=B.c+dc;if(!dr&&!dc)continue;
    if(nr>DIFF[B.k].mr||nc<0||nc>5||!fit(nr,nc))continue;
-   const d=Math.abs(nc+1-(kk&7))+Math.random()*1.2-(dr&&B.k!=='F'?.8:0);if(d<bd){bd=d;best=[nr,nc]}}
+   const d=Math.abs(nc+1-(B.ai&&B.ai.aim>=0?B.ai.aim:(kk&7)))+Math.random()*1.2-(dr&&B.k!=='F'?.8:0);if(d<bd){bd=d;best=[nr,nc]}}
   if(best){await moveBoss(best[0],best[1]);B.r=best[0];B.c=best[1];mark(S);ev.push(B.type==='chimera'?'🐉 la quimera vuela a otra posición':'👹 el jefe se desplaza')}}
  for(let i=63;i>=0&&!dead;i--){const p=S.b[i];if(!p||p.c!=='b'||p.t!=='P')continue;const f=i&7;let j=-1;
   for(const d of[7,9]){const q=S.b[i+d];if(q&&q.c==='w'&&Math.abs(((i+d)&7)-f)===1&&(j<0||q.t==='K'||(S.b[j].t!=='K'&&V[q.t]>V[S.b[j].t])))j=i+d}
@@ -347,21 +347,29 @@ async function chimEnter(){
  oy=0;os=1;pb();
  await Promise.all([rumble(2),banner('🐉 LA QUIMERA DESCIENDE','#b030ff',1100)]);
  busy=0;render()}
-/* Esqueleto: alas (hombro + codo), cola (2 segmentos), patas, cabeza giratoria, ojo con rayos */
+/* Poses de ataque propias: el esqueleto reacciona (alas, cola, cabeza+ojo) durante aviso y golpe */
+let chimFx=null;const chimPose=(k,d)=>{chimFx={k,t0:performance.now(),d}};
+/* Esqueleto: alas (hombro + codo), cola (2 segmentos), patas, cabeza giratoria, ojo con haces finos */
 function chimTick(t){
  const B=S&&S.boss;if(!BM||!B||B.type!=='chimera'||$('game').hidden||bossEl.hidden)return;
  if(t-chimLast<30)return;chimLast=t;
  const g=id=>bossEl.querySelector('#'+id);if(!g('cmHead'))return;
- const w=t/1000,dsp=B.dsp?1:0,f=dsp?7.8:B.ph>2?4.6:B.ph>1?3.8:3.2;
- const fl=Math.sin(w*f),el=Math.sin(w*f-.85),A=dsp?26:B.ph>2?20:15,E=dsp?30:B.ph>2?24:18;
+ const w=t/1000,dsp=B.dsp?1:0,lv=B.ai?B.ai.lv:0,f=dsp?7.8:B.ph>2?4.6:B.ph>1?3.8:3.2;
+ let u=0,fk=null;if(chimFx){u=(performance.now()-chimFx.t0)/chimFx.d;if(u>=1)chimFx=null;else fk=chimFx.k}
+ const fl=Math.sin(w*f),el=Math.sin(w*f-.85),A=(dsp?30:B.ph>2?24:18)*(1+lv*.05),E=dsp?34:B.ph>2?28:21;
+ let dW=0,dE=0,dT=0,dT2=0,sxO=null,hr=0,bm=1;
+ if(fk==='wing'){dW=u<.4?30*ease(u/.4):u<.6?30-75*((u-.4)/.2):-45*(1-(u-.6)/.4);dE=dW*.6}
+ else if(fk==='gust'){dW=Math.sin(u*Math.PI*6)*26*Math.sin(u*Math.PI);dE=dW*.5}
+ else if(fk==='stab'){dT=u<.45?-26*ease(u/.45):u<.62?-26+60*((u-.45)/.17):34*(1-(u-.62)/.38);dT2=dT*1.5}
+ else if(fk==='spin'){sxO=Math.cos(u*Math.PI*5);hr=Math.sin(u*Math.PI*5)*14;bm=1.7}
  /* flotación continua */
  fy=Math.sin(w*1.9)*sz*(dsp?.14:.1)-sz*.05+fl*sz*.04;
- g('cmWingL').setAttribute('transform',`rotate(${(4+fl*A).toFixed(1)} 1600 980)`);
- g('cmElbL').setAttribute('transform',`rotate(${(6+el*E).toFixed(1)} 900 1020)`);
- g('cmWingR').setAttribute('transform',`rotate(${(-4-fl*A).toFixed(1)} 1890 980)`);
- g('cmElbR').setAttribute('transform',`rotate(${(-6-el*E).toFixed(1)} 2590 1020)`);
- g('cmTail1').setAttribute('transform',`rotate(${(Math.sin(w*2.1)*(dsp?9:5)).toFixed(1)} 1745 1720)`);
- g('cmTail2').setAttribute('transform',`rotate(${(Math.sin(w*2.1-.9)*(dsp?14:9)).toFixed(1)} 1450 2300)`);
+ g('cmWingL').setAttribute('transform',`rotate(${(4+fl*A+dW).toFixed(1)} 1600 980)`);
+ g('cmElbL').setAttribute('transform',`rotate(${(6+el*E+dE).toFixed(1)} 900 1020)`);
+ g('cmWingR').setAttribute('transform',`rotate(${(-4-fl*A-dW).toFixed(1)} 1890 980)`);
+ g('cmElbR').setAttribute('transform',`rotate(${(-6-el*E-dE).toFixed(1)} 2590 1020)`);
+ g('cmTail1').setAttribute('transform',`rotate(${(Math.sin(w*2.1)*(dsp?9:5)+dT).toFixed(1)} 1745 1720)`);
+ g('cmTail2').setAttribute('transform',`rotate(${(Math.sin(w*2.1-.9)*(dsp?14:9)+dT2).toFixed(1)} 1450 2300)`);
  g('cmLegL').setAttribute('transform',`rotate(${(Math.sin(w*2)*3).toFixed(1)} 1600 1450)`);
  g('cmLegR').setAttribute('transform',`rotate(${(-Math.sin(w*2)*3).toFixed(1)} 1890 1450)`);
  /* cabeza: mira hacia las casillas marcadas; si no hay, vigila a izquierda y derecha */
@@ -369,43 +377,167 @@ function chimTick(t){
  if(B.tg&&B.tg.length){const m=B.tg.reduce((a,i)=>a+(i&7),0)/B.tg.length;tgt=m>=B.c+1?1:-1}
  else tgt=Math.sin(w*.7)>0?1:-1;
  chimLook+=(tgt-chimLook)*.09;
- let sx=-chimLook;if(Math.abs(sx)<.05)sx=sx<0?-.05:.05;
- g('cmHead').setAttribute('transform',`translate(1750 900) scale(${sx.toFixed(3)} 1) rotate(${(Math.sin(w*1.3)*4+(dsp?Math.sin(w*9)*3:0)).toFixed(1)}) translate(-1750 -900)`);
- /* rayos rojos constantes del ojo */
- g('cmEye').querySelectorAll('line').forEach((l,i)=>{
-  const a=i/12*6.2832+w*.5,len=300+220*Math.abs(Math.sin(w*2.3+i*1.7))+(dsp?90:B.ph>2?45:0);
-  l.setAttribute('x1',(Math.cos(a)*60).toFixed(1));l.setAttribute('y1',(Math.sin(a)*60).toFixed(1));
-  l.setAttribute('x2',(Math.cos(a)*len).toFixed(1));l.setAttribute('y2',(Math.sin(a)*len).toFixed(1));
-  l.setAttribute('opacity',(.5+.4*Math.sin(w*5+i)).toFixed(2))})}
+ let sx=sxO!==null?sxO:-chimLook;if(Math.abs(sx)<.05)sx=sx<0?-.05:.05;
+ g('cmHead').setAttribute('transform',`translate(1750 900) scale(${sx.toFixed(3)} 1) rotate(${(Math.sin(w*1.3)*4+(dsp?Math.sin(w*9)*3:0)+hr).toFixed(1)}) translate(-1750 -900)`);
+ /* haces rojos finos y constantes: 8 rayos de longitud estable, giro lento y pulso sutil (sin manchas) */
+ const bs=g('cmEye').querySelectorAll('line'),bz=bm*(1+(dsp?.12:B.ph>2?.06:0)+lv*.03),rot=w*(.28+(fk==='spin'?1.6:0));
+ for(let i=0;i<8;i++){
+  const a=i/8*6.2832+rot+Math.sin(w*1.1+i)*.05,len=(i%2?300:440)*bz*(1+.05*Math.sin(w*2.2+i*1.3)),o=(.78+.18*Math.sin(w*3+i*.9)).toFixed(2),c=Math.cos(a),n=Math.sin(a);
+  for(let q=0;q<2;q++){const l=bs[i*2+q];l.setAttribute('x1',(c*46).toFixed(1));l.setAttribute('y1',(n*46).toFixed(1));l.setAttribute('x2',(c*len).toFixed(1));l.setAttribute('y2',(n*len).toFixed(1));l.setAttribute('opacity',o)}}}
 function startChimLoop(){(function l(t){chimTick(t);requestAnimationFrame(l)})(0)}
-/* Ataques propios de la Quimera (reutilizan las animaciones de col/diag/meteor/sweep/push) */
+
+/* ===== ATAQUES PROPIOS DE LA QUIMERA (distintos al Rey Colosal) =====
+   wing  = Zarpazo de alas: diagonales en V/tijera que parten de las esquinas del cuerpo
+   stab  = Estocada de cola: objetivo + cruz (+ trayecto del aguijón)
+   spin  = Descarga giratoria: arcos/anillos alrededor del cuerpo (con un pasillo seguro)
+   gust  = Vendaval de plumas: empuja filas enteras una casilla hacia atrás */
+const CATK={wing:{n:'Zarpazo de alas',i:'🦇',c:'#c04bff'},stab:{n:'Estocada de cola',i:'🦂',c:'#ff3b6b'},spin:{n:'Descarga giratoria',i:'🌀',c:'#ff2a1a'},gust:{n:'Vendaval de plumas',i:'🪶',c:'#7de3ff'}};
+const CPOST={ac:{n:'Acechadora',w:{wing:.9,stab:1,spin:.6,gust:.7}},ca:{n:'Cazadora',w:{wing:.6,stab:1.8,spin:.5,gust:.5}},to:{n:'Tormenta',w:{wing:1.2,stab:.5,spin:1.6,gust:1.4}},ce:{n:'Cerco',w:{wing:1.3,stab:1.2,spin:1.2,gust:.6}}};
+const CST={acecho:{i:'👁',n:'ACECHO'},investiga:{i:'🔍',n:'INVESTIGA'},presiona:{i:'🎯',n:'PRESIONA'},cambia:{i:'🌀',n:'CAMBIA DE POSTURA'},frenesi:{i:'💢',n:'CAZA FRENÉTICA'}};
+
+/* ===== CEREBRO DE LA QUIMERA · rastreo, investigación y adaptación (inspirado en Alien: Isolation) =====
+   Memoria: mapa de calor de tus jugadas, piezas más usadas, ofensiva vs defensa, armas/habilidades y qué ataques le funcionan.
+   Estados legibles: ACECHO → INVESTIGA (hábito detectado) → PRESIONA (escalada) → CAMBIA DE POSTURA → CAZA FRENÉTICA (Desesperación). */
+const cNew=()=>({st:'acecho',post:'ac',lv:0,pl:0,press:0,heat:Array(64).fill(0),use:{},nobs:0,stat:{},miss:0,hp0:null,last:null,prev:null,rtk:null,hab:null,zone:[],aim:-1,since:0,txt:'',hk:'',ph:0,win:0,cd:0});
+function aiSee(m){const B=S.boss,A=B.ai;if(!A)return;const p=S.b[m.from],t=S.b[m.to];if(!p)return;
+ A.nobs++;A.use[p.t]=(A.use[p.t]||0)+1;
+ if((t&&t.t==='X')||m.shot)A.heat[m.from]+=1.2;else{A.heat[m.to]+=1;A.heat[m.from]+=.25}}
+function aiScore(B,A){if(A.last){const q=A.stat[A.last]=A.stat[A.last]||{u:0,h:0},h=(B.hitN||0)>0;q.u++;if(h)q.h++;A.miss=h?0:A.miss+1;A.last=null}}
+function aiThink(B){
+ const A=B.ai,k=B.k,kf={F:.5,N:.8,D:1,I:1.25,M:1.5}[k],H=B.hab,msgs=[],pst=A.st;
+ A.heat=A.heat.map(v=>v*.9);if(A.hp0==null)A.hp0=B.hp;if(!A.ph)A.ph=B.ph;
+ /* presión: sube mientras no le haces daño o esquivas sus ataques; baja si la hieres */
+ const lost=A.hp0-B.hp;A.hp0=B.hp;
+ A.press+=lost>=B.max*.05?-.7:.2*kf;if(A.miss>=2)A.press+=.3*kf;
+ const win=(B.wc.sh>0?1:0)+(B.wc.ha>0?1:0);
+ if(win>=2){A.press+=.25;if(!A.win)msgs.push('👁 nota que tu escudo y tu martillo están en recarga');A.win=1}else A.win=0;
+ if(B.dsp)A.press=Math.max(A.press,2.4);
+ A.press=clampN(0,3.4,A.press);A.lv=Math.min(3,A.press|0);
+ /* hábitos detectados (cada uno se mide frente a un umbral que baja en dificultades altas) */
+ const tot=A.heat.reduce((a,b)=>a+b,0),th=.4-.06*kf,hs=[];
+ if(A.nobs>=4&&tot>2){
+  let bz=-1,bv=0;for(let i=0;i<64;i++){let s=0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const r=(i>>3)+a,f=(i&7)+b;if(r>=0&&r<8&&f>=0&&f<8)s+=A.heat[r*8+f]}if(s>bv){bv=s;bz=i}}
+  hs.push({kind:'zona',key:'z'+bz,r:bv/tot/th,c:bz});
+  const cs=H.col.reduce((a,b)=>a+b,0),rs=H.row.reduce((a,b)=>a+b,0);
+  if(cs>3){const m=Math.max(...H.col),c=H.col.indexOf(m);hs.push({kind:'col',key:'c'+c,r:m/cs/(th*.85),c})}
+  if(rs>3){const m=Math.max(...H.row),c=H.row.indexOf(m);hs.push({kind:'fila',key:'r'+c,r:m/rs/(th*.85),c})}
+  const np=Object.entries(A.use).filter(([t])=>t!=='P'&&t!=='K'),nt=np.reduce((a,x)=>a+x[1],0);
+  if(nt>=4){const[t,n]=np.sort((a,b)=>b[1]-a[1])[0];hs.push({kind:'pieza',key:'p'+t,r:n/nt/.6,c:t})}
+  const act=H.off/(H.off+H.mv+1),dfn=(H.w.sh+H.w.pr)/(H.off+H.mv+1);
+  hs.push({kind:'ofensiva',key:'o',r:act/.55,c:0},{kind:'defensa',key:'d',r:dfn/.4,c:0})}
+ hs.sort((a,b)=>b.r-a.r);const hb=hs[0]&&hs[0].r>=1?hs[0]:null;
+ A.hab=hb;A.zone=[];A.aim=-1;A.txt='';
+ if(hb){
+  if(hb.kind==='zona'){const r=hb.c>>3,f=hb.c&7;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(r+a>=0&&r+a<8&&f+b>=0&&f+b<8)A.zone.push((r+a)*8+f+b);A.aim=f;A.txt=`la zona ${sqn(hb.c)}`}
+  else if(hb.kind==='col'){for(let r=0;r<8;r++)A.zone.push(r*8+hb.c);A.aim=hb.c;A.txt=`tu columna ${'abcdefgh'[hb.c]}`}
+  else if(hb.kind==='fila'){for(let f=0;f<8;f++)A.zone.push(hb.c*8+f);A.txt=`tu fila ${8-hb.c}`}
+  else if(hb.kind==='pieza')A.txt=`tus jugadas con ${NAME[hb.c]}`;
+  else A.txt=hb.kind==='ofensiva'?'tu agresividad: te cerca':'tus defensas: espera el hueco'}
+ /* estado de comportamiento */
+ let st=B.dsp?'frenesi':A.lv>=2?'presiona':hb?'investiga':'acecho';
+ const hk=hb?hb.key:'';if(A.cd>0)A.cd--;
+ const sw=(A.cd<=0&&(A.miss>=2||(A.hk&&hk&&hk!==A.hk&&A.since>=2)))||A.ph!==B.ph;
+ if(hk)A.hk=hk;A.ph=B.ph;
+ if(sw){ /* cambio de postura: elige la que mejor le ha funcionado contra ti */
+  const hr=a=>{const q=A.stat[a]||{u:0,h:0};return(q.h+1)/(q.u+2)};
+  const ps=Object.keys(CPOST).filter(p=>p!==A.post).map(p=>{let s=0;for(const a in CATK)s+=CPOST[p].w[a]*(hr(a)+.25);
+   if(hb&&hb.kind==='ofensiva'&&(p==='to'||p==='ce'))s+=.5;if(hb&&hb.kind==='defensa'&&p==='ce')s+=.6;if(hb&&(hb.kind==='pieza'||hb.kind==='zona')&&p==='ca')s+=.5;
+   return[p,s+Math.random()*.6]}).sort((a,b)=>b[1]-a[1]);
+  A.post=ps[0][0];A.miss=0;A.cd=4;if(!B.dsp)st='cambia';msgs.push(`🌀 la quimera cambia de postura: ${CPOST[A.post].n}`)}
+ else if(st!==pst){
+  msgs.push(st==='acecho'?'👁 la quimera acecha: te observa en silencio':st==='investiga'?`🔍 la quimera investiga ${A.txt}`:st==='presiona'?`🎯 la quimera escala la presión (nivel ${A.lv})`:'💢 la quimera entra en caza frenética')}
+ else if(A.lv>A.pl)msgs.push(`🎯 la presión sube al nivel ${A.lv}`);
+ else if(st==='investiga'&&A.since%2===1)msgs.push(`🔍 sigue investigando ${A.txt}`);
+ A.pl=A.lv;A.since=st===pst?A.since+1:0;A.st=st;
+ return msgs}
+/* Genera patrones candidatos de cada ataque, los puntúa con lo que ha aprendido de ti y elige (no es azar puro) */
+function chimPick(B,W,kk,A,ban){
+ const k=B.k,ph=B.ph,hi=k==='I'||k==='M',lv=A.lv,two=lv>=2||ph>1,H=B.hab;
+ const ok=j=>j>=0&&j<64&&!isX(j)&&(j!==kk||(hi&&(lv>=2||B.dsp))),uq=a=>[...new Set(a)].filter(ok),inb=(r,f)=>r>=0&&r<8&&f>=0&&f<8,cr=B.r+1,cc=B.c+1,R8=[0,1,2,3,4,5,6,7];
+ const sh=t=>(A.use[t]||0)/Math.max(1,A.nobs),cv=i=>{const p=S.b[i];return p&&p.c==='w'&&p.t!=='X'?V[p.t]*(1+sh(p.t)*2)+.5:0};
+ const hot=A.st==='investiga'||A.st==='presiona'||A.st==='frenesi'?2.2:.8,cw=j=>cv(j)+A.heat[j]*hot+(A.zone.includes(j)?1.2:0);
+ const C=[],pool=W.filter(i=>i!==kk),tg=(pool.length?pool:W).slice().sort((a,b)=>cw(b)-cw(a)).slice(0,5);
+ /* estocada: objetivo + cruz (+ las casillas por donde llega el aguijón) */
+ for(const t of tg){const r=t>>3,f=t&7,c=[t];for(const[a,b]of O)if(inb(r+a,f+b))c.push((r+a)*8+f+b);
+  if(two||A.st==='investiga'){const n=Math.max(Math.abs(r-cr),Math.abs(f-cc));for(let s=Math.max(2,n-2);s<n;s++)c.push((cr+Math.round((r-cr)*s/n))*8+cc+Math.round((f-cc)*s/n))}
+  C.push({ch:'stab',cells:uq(c),ct:t})}
+ /* zarpazo de alas: diagonales desde las esquinas inferiores del cuerpo (hacia fuera o en tijera) */
+ const dg=(sd,inw)=>{const c=[],f0=sd<0?B.c:B.c+2;for(let s=1;s<8;s++){const r=B.r+2+s,f=inw?f0-sd*s:f0+sd*s;if(inb(r,f)){c.push(r*8+f);if(two&&inb(r,f+sd))c.push(r*8+f+sd)}}return c};
+ const wl=dg(-1,0),wr=dg(1,0),xl=dg(-1,1),xr=dg(1,1);
+ if(wl.length>=3)C.push({ch:'wing',cells:uq(wl)});if(wr.length>=3)C.push({ch:'wing',cells:uq(wr)});
+ if(two)C.push({ch:'wing',cells:uq([...wl,...wr])});C.push({ch:'wing',cells:uq([...xl,...xr])});
+ /* descarga giratoria: semianillos alrededor del cuerpo; en fase 2+ anillo doble con pasillo seguro entre ambos */
+ const ring=d=>{const c=[];for(let r=0;r<8;r++)for(let f=0;f<8;f++)if(Math.max(Math.abs(r-cr),Math.abs(f-cc))===d)c.push(r*8+f);return c};
+ const r2=ring(2),r3=ring(3),r4=ring(4),side=(a,s)=>a.filter(i=>s==='L'?(i&7)<cc:s==='R'?(i&7)>cc:(i>>3)>=cr);
+ for(const s of['L','R','D'])C.push({ch:'spin',cells:uq(side(r3,s))});
+ if(two)C.push({ch:'spin',cells:uq([...r2,...side(r4,'D')])});
+ if(B.dsp||lv>=3)C.push({ch:'spin',cells:uq(r3)});
+ /* vendaval: empuja la fila más adelantada, la de tu hábito, o dos filas */
+ const r0=Math.min(...W.map(i=>i>>3)),rowS=r=>R8.map(f=>r*8+f),rh=R8.map(r=>R8.reduce((a,f)=>a+A.heat[r*8+f],0)),hrw=rh.indexOf(Math.max(...rh));
+ C.push({ch:'gust',cells:uq(rowS(r0))});if(two&&r0<7)C.push({ch:'gust',cells:uq([...rowS(r0),...rowS(r0+1)])});if(hrw>B.r+2&&hrw!==r0)C.push({ch:'gust',cells:uq(rowS(hrw))});
+ /* puntuación: valor de lo que cubre, hábitos detectados, postura, repetición y éxito previo de cada ataque */
+ const cap=Math.max(4,Math.min(18,({F:6,N:8,D:10,I:12,M:14})[k]+lv+(ph>2?1:0)+(B.dsp?2:0)+((B.wc.sh>0&&B.wc.ha>0)?2:0)-((B.cz.length||B.sm.length)?3:0)));
+ const P=CPOST[A.post].w,Tm={acecho:.55,investiga:.35,presiona:.28,cambia:.5,frenesi:.25}[A.st]||.5;
+ const res=C.filter(c=>c.cells.length&&c.ch!==ban).map(c=>{
+  if(c.cells.length>cap)c.cells=c.cells.slice().sort((a,b)=>cw(b)-cw(a)).slice(0,cap);
+  let s=c.cells.reduce((a,j)=>a+cw(j),0)/(1+.04*c.cells.length);
+  if(c.ch==='gust')s*=.6;
+  const q=A.stat[c.ch]||{u:0,h:0};s*=P[c.ch]*(c.ch===A.prev?.55:1)*(.6+(q.h+1)/(q.u+2));
+  if(A.hab){const hk=A.hab.kind;if(hk==='ofensiva'&&(c.ch==='spin'||c.ch==='wing'))s*=1.4;if(hk==='defensa'&&c.ch==='stab')s*=1.2}
+  return{...c,s:s+.001}});
+ if(!res.length)return null;
+ const mx=Math.max(...res.map(x=>x.s)),w=res.map(x=>Math.exp(x.s/mx/Tm));
+ let r=Math.random()*w.reduce((a,b)=>a+b,0),i=0;for(;i<res.length-1;i++){if((r-=w[i])<=0)break}
+ return res[i]}
 function chimPlan(ev,n0){
- const B=S.boss;if(B.type!=='chimera'||B.solo||B.fin||B.cb)return;
- const k=B.k,ph=B.ph,hi=k==='I'||k==='M';if(B.mc>2)B.mc=2;
- if(Math.random()>.35+.1*ph+({F:-.15,N:0,D:.05,I:.1,M:.15})[k])return;
- const kk=S.b.findIndex(p=>p&&p.t==='K'&&p.c==='w'),W=[];
- S.b.forEach((p,i)=>{if(p&&p.c==='w'&&p.t!=='X')W.push(i)});if(!W.length)return;
- const pool=W.filter(i=>i!==kk),t=(pool.length?pool:W).slice().sort((a,b)=>V[S.b[b].t]-V[S.b[a].t]+Math.random()*2-1)[0];
- const L=(a,kingOk)=>[...new Set(a)].filter(j=>j>=0&&j<64&&!isX(j)&&(kingOk||j!==kk)),R8=[0,1,2,3,4,5,6,7];
- const opts=['sting','gale','feathers'];if(ph>1)opts.push('cyclone');if(ph>2||hi)opts.push('dive');
- const ok=opts.filter(x=>x!==B.lh[B.lh.length-1]),ch=ok[Math.floor(Math.random()*ok.length)];
- let tg=[],tk='col',msg='';
- if(ch==='sting'){const c=t&7,cs=[c];if(ph>1||hi)cs.push(c<7?c+1:c-1);tg=L(cs.flatMap(c=>R8.map(r=>r*8+c)));tk='col';msg='🦂 Aguijón de la cola'}
- else if(ch==='gale'){const r0=Math.min(...W.map(i=>i>>3)),rows=[r0];if(ph>1&&r0<7)rows.push(r0+1);tg=L(rows.flatMap(r=>R8.map(f=>r*8+f)));tk='push';msg='🌬 Ráfaga de las alas'}
- else if(ch==='feathers'){const n=4+ph+{F:0,N:1,D:2,I:3,M:4}[k],s=SH([...W]).slice(0,Math.ceil(n/2)),e=[];for(let i=8;i<64;i++)if(!S.b[i])e.push(i);tg=L([...s,...SH(e).slice(0,n-s.length)]);tk='meteor';msg='🪶 Lluvia de plumas'}
- else if(ch==='cyclone'){const r=t>>3,f=t&7,o=[];for(const[a,b]of G)for(let s=-7;s<=7;s++){const rr=r+a*s,ff=f+b*s;if(rr>=0&&rr<8&&ff>=0&&ff<8)o.push(rr*8+ff)}tg=L(o);tk='diag';msg='🌀 Ciclón diagonal'}
- else{tg=L(R8.map(f=>(t>>3)*8+f),hi);tk='sweep';msg='🦅 Picado en barrido'}
- if(!tg.length)return;
- ev.length=n0;B.cz=[];B.sm=[];B.guard=0;B.tg=tg;B.tk=tk;B.last=ch;B.lh.pop();B.lh.push(ch);ev.push(`${msg}: marca ${tg.length} casillas`)}
+ const B=S.boss;if(B.type!=='chimera')return;
+ const A=B.ai||(B.ai=cNew());aiScore(B,A);
+ if(B.solo||B.fin||B.cb){if(B.fin)A.last=A.rtk;return}
+ const kk=S.b.findIndex(p=>p&&p.t==='K'&&p.c==='w'),W=[];S.b.forEach((p,i)=>{if(p&&p.c==='w'&&p.t!=='X')W.push(i)});if(!W.length)return;
+ const k=B.k,hi=k==='I'||k==='M',keep=ev.slice(n0).filter(s=>/maldici|invoc/.test(s)),msgs=aiThink(B);
+ /* ronda de acecho: no ataca, te estudia (nunca en Imposible/Demencial) */
+ const quiet=A.st==='acecho'&&!hi&&B.n>0&&!B.cz.length&&!B.sm.length&&Math.random()<({F:.35,N:.25,D:.15})[k];
+ const pk=quiet?null:chimPick(B,W,kk,A);
+ if(!quiet&&!pk)return;
+ ev.length=n0;keep.forEach(s=>ev.push(s));msgs.forEach(s=>ev.push(s));
+ B.guard=0;B.tg=[];B.tk='hit';B.pv=[];
+ if(quiet){B.last='quiet';B.lh.pop();B.lh.push('quiet');A.last=null;ev.push('👁 acecha en silencio: te estudia sin atacar');return}
+ const ch=pk.ch,I=CATK[ch],tail=({investiga:' · sondea '+A.txt,presiona:` · presión ${A.lv}`,frenesi:' · frenesí'})[A.st]||'';
+ B.tg=pk.cells;B.tk=ch;B.ct=pk.ct;B.last=ch;B.lh.pop();B.lh.push(ch);A.last=ch;A.prev=ch;
+ ev.push(`${I.i} ${I.n}: marca ${pk.cells.length} casillas${tail}`);
+ /* combo de 2 tiempos: golpe ahora + remate sobre las casillas por las que huirías */
+ if(A.lv>=2&&(hi||B.dsp||B.ph>2)&&Math.random()<.3+.1*A.lv+(B.dsp?.2:0)){
+  const p2=chimPick(B,W,kk,A,ch);
+  if(p2){const sq=p2.cells.filter(j=>!pk.cells.includes(j));
+   if(sq.length>=3){B.cb={tk:p2.ch,sq,nm:'Cacería'};B.pv=sq;A.rtk=p2.ch;ev.push(`⚡ Combo «${I.i}→${CATK[p2.ch].i}»: remate en las miras violeta tras este ataque`)}}}}
+
+/* Aviso y golpe 2D propios (la capa 3D se añade en fx-3d.js) */
+async function chimWarn(T,K){
+ const c=CATK[K].c,pts=T.map(i=>xy(i)),mx=pts.reduce((a,p)=>a+p[0]+sz/2,0)/pts.length,my=pts.reduce((a,p)=>a+p[1]+sz/2,0)/pts.length,vg=mk('cv',sz*8,sz*8);
+ vg.style.background=`radial-gradient(circle at ${mx/sz/8*100}% ${my/sz/8*100}%,#0000 28%,${c}66 100%)`;put(vg,0,0);vg.style.opacity=0;
+ const rs=T.slice(0,12).map(i=>{const[x,y]=xy(i),e=mk('fx',sz,sz);e.style.borderColor=c;return[e,x,y]});
+ chimPose(K,1500);camOn(mx,my);bossEl.classList.add('cast');
+ await Promise.all([camTo(1.035,240),tw(520,t=>{vg.style.opacity=Math.min(1,t*2);const s=Math.sin(t*Math.PI);
+  if(K==='stab'){oy=-sz*.2*s;orr=-3*s}else if(K==='wing'){os=1+.06*s;oy=-sz*.3*s}else if(K==='spin')orr=Math.sin(t*Math.PI*4)*4*(1-t);else os=1+.05*s;
+  pb();rs.forEach(([e,x,y])=>{put(e,x,y,0,1.5-t*1.1);e.style.opacity=.2+t*.8})})]);
+ os=1;oy=0;orr=0;pb();rs.forEach(([e])=>e.remove());vg.remove();bossEl.classList.remove('cast')}
+async function chimAtk(tg,tk){
+ const c=CATK[tk].c,bxc=bx+1,byc=by+1,
+ es=tg.map(i=>{const[x,y]=xy(i),e=mk('wv',sz,sz);e.style.background=`radial-gradient(circle,#fff,${c} 55%,#0000)`;e.style.boxShadow=`0 0 12px ${c}`;e.style.opacity=0;return[e,x,y,Math.max(Math.abs((i>>3)-byc),Math.abs((i&7)-bxc))]});
+ await tw(tk==='stab'?560:tk==='spin'?820:tk==='gust'?760:720,t=>{
+  es.forEach(([e,x,y,d])=>{const u=tk==='stab'?clampN(0,1,t*1.6-.25):tk==='spin'?clampN(0,1,t*1.5-(d-2)*.12):clampN(0,1,t*1.6-d*.07);e.style.opacity=Math.sin(u*Math.PI);put(e,x,y,0,.5+u*.7)});
+  if(tk==='gust')$('board').style.transform=`translate3d(${Math.sin(t*50)*(1-t)*2}px,0,0)`});
+ if(tk==='gust')$('board').style.transform='';
+ es.forEach(([e])=>e.remove());tg.forEach(shake);await Promise.all(tg.map(i=>ring(i,c,360)))}
 
 /* ===== Instalación de envolturas Boss 2.0 (se llama una vez desde app.js) ===== */
 function installBoss2(){
 /* --- estado y memoria de hábitos --- */
-const _bi=binit;binit=function(k,type){const s=_bi(k),B=s.boss;B.type=type||'king';if(B.type==='chimera')B.mc=2;B.hab={w:{sw:0,ar:0,ha:0,sh:0,pr:0,st:0,rc:0},col:Array(8).fill(0),row:Array(8).fill(0),off:0,mv:0};B.blk=5;B.amb=0;B.pv=[];B.dsp=0;B.cb=null;B.fin=0;return s};
+const _bi=binit;binit=function(k,type){const s=_bi(k),B=s.boss;B.type=type||'king';if(B.type==='chimera'){B.mc=2;B.ai=cNew()}B.hitN=0;B.hab={w:{sw:0,ar:0,ha:0,sh:0,pr:0,st:0,rc:0},col:Array(8).fill(0),row:Array(8).fill(0),off:0,mv:0};B.blk=5;B.amb=0;B.pv=[];B.dsp=0;B.cb=null;B.fin=0;return s};
 const _wu=wuse;wuse=function(k){const B=S&&S.boss;if(BM&&B&&B.hab&&!over&&!busy&&!B.wc[k])B.hab.w[k]++;return _wu(k)};
 const _ab=abuse;abuse=function(a){const B=S&&S.boss;if(BM&&B&&B.hab&&!over&&!busy&&!B.ac[a])B.hab.w[a]++;return _ab(a)};
 const _at=abTap;abTap=function(i){const B=S.boss,p=S.b[i];if(B.ab==='pr'&&p&&p.c==='w'&&p.t!=='X'){B.hab.col[i&7]+=2;B.hab.row[i>>3]+=2}return _at(i)};
-const _bp=bossPlay;bossPlay=function(m,pr){const H=S.boss.hab,t=S.b[m.to];if((t&&t.t==='X')||m.shot)H.off++;else{H.mv++;H.col[m.to&7]++;H.row[m.to>>3]++}return _bp(m,pr)};
+const _bp=bossPlay;bossPlay=function(m,pr){const H=S.boss.hab,t=S.b[m.to];if((t&&t.t==='X')||m.shot)H.off++;else{H.mv++;H.col[m.to&7]++;H.row[m.to>>3]++}if(S.boss.ai)aiSee(m);return _bp(m,pr)};
 /* --- planificación adaptativa --- */
 const _pl=plan;
 plan=function(ev){
@@ -425,7 +557,7 @@ plan=function(ev){
   if(kk<0)return;
   if(B.cb){const c=B.cb;B.cb=null;const sq=c.sq.filter(j=>!isX(j)&&j!==kk);
    if(sq.length){set(sq,c.tk,`⚡ REMATE · ${c.nm}: marca ${sq.length} casillas`,'fin');B.fin=1;return}}
-  const dsp=B.dsp,pa=clampN(0,.6,(.12+B.n*.025)*{F:.5,N:.8,D:1,I:1.15,M:1.3}[k]);
+  if(B.type==='chimera')return;const dsp=B.dsp,pa=clampN(0,.6,(.12+B.n*.025)*{F:.5,N:.8,D:1,I:1.15,M:1.3}[k]);
   if(!dsp&&Math.random()>pa)return;
   const tot=H.col.reduce((a,b)=>a+b,0),mx=a=>{let m=0,x=0;a.forEach((v,i)=>{if(v>m){m=v;x=i}});return[x,m]};
   const[hc,hv]=mx(H.col),[,hrv]=mx(H.row),sh=tot>3?hv/tot:0,shr=tot>3?hrv/tot:0;
@@ -456,6 +588,7 @@ plan=function(ev){
 /* --- animaciones de los ataques de línea/diagonal/meteoro --- */
 const _aa=atkAnim;
 atkAnim=async function(tg,tk){
+ if(CATK[tk])return chimAtk(tg,tk);
  if(tk==='col'||tk==='diag'){
   const c=CLR[tk],es=tg.map(i=>{const[x,y]=xy(i),e=mk('wv',sz,sz);e.style.background=`radial-gradient(circle,#fff,${c} 55%,#0000)`;e.style.boxShadow=`0 0 14px ${c}`;e.style.opacity=0;return[e,x,y,Math.max(Math.abs((i>>3)-(by+1)),Math.abs((i&7)-(bx+1)))]});
   await tw(760,t=>{es.forEach(([e,x,y,d])=>{const u=clampN(0,1,t*1.7-d*.1);e.style.opacity=Math.sin(u*Math.PI);put(e,x,y,0,.5+u*.7)})});
@@ -478,6 +611,7 @@ warnCine=async function(T,K){
    if(K==='col'){os=1+.1*s;oy=-sz*.35*s}else if(K==='diag'){orr=Math.sin(t*Math.PI*3)*6*(1-t);os=1+.08*s}else{os=1+.14*s;oy=-sz*.5*s}
    pb();rs.forEach(([e,x,y])=>{put(e,x,y,0,1.5-t*1.1);e.style.opacity=.2+t*.8})})]);
   os=1;oy=0;orr=0;pb();rs.forEach(([e])=>e.remove());vg.remove();bossEl.classList.remove('cast')}
+ else if(CATK[K])await chimWarn(T,K);
  else await _wc(T,K);
  if(ban)await ban};
 /* --- terreno reactivo y desesperación --- */
@@ -504,10 +638,15 @@ showEnd=function(e){
 /* --- render: previsualización de remate, aura y pistas --- */
 const _rd=render;
 render=function(){
- _rd();if(!BM||!S||!S.boss)return;
+ _rd();if(!BM||!S||!S.boss){$('ai').hidden=true;return}
  const B=S.boss;
  (B.pv||[]).forEach(i=>{const d=sqe(i);if(d&&!B.tg.includes(i))d.classList.add('ts')});
  bossEl.dataset.dsp=B.dsp?1:0;$('bwrap').classList.toggle('dsp',!!B.dsp);
- let x='';if(B.pv&&B.pv.length)x+=' · ⚡ combo: remate en las miras violeta';if(B.dsp)x+=' · 💢 Desesperación';else if(B.n>=4)x+=' · 👁 el jefe te estudia';
- if(x)$('info').textContent+=x};
+ let x='';if(B.pv&&B.pv.length)x+=' · ⚡ combo: remate en las miras violeta';if(B.dsp)x+=' · 💢 Desesperación';else if(B.n>=4&&B.type!=='chimera')x+=' · 👁 el jefe te estudia';
+ if(x)$('info').textContent+=x;
+ const A=B.ai,P=$('ai');
+ if(B.type==='chimera'&&A){const T=CST[A.st],z=A.st==='investiga'||A.st==='presiona'||A.st==='frenesi';P.hidden=false;P.dataset.st=A.st;
+  P.textContent=`${T.i} ${T.n}`+(z&&A.txt?` · ${A.txt}`:'')+` · Postura ${CPOST[A.post].n} · Presión ${'▮'.repeat(A.lv)+'▯'.repeat(3-A.lv)}`;
+  if(z&&A.hab)A.zone.forEach(i=>{const d=sqe(i);if(d&&!d.classList.contains('sel'))d.classList.add('iz')})}
+ else P.hidden=true};
 }

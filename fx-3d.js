@@ -6,7 +6,10 @@ const mk=(c,w,h,html='')=>{const e=document.createElement('div');e.className=c;e
 const put=(e,x,y,r=0,sx=1,sy=sx)=>{e.style.transform=`translate3d(${x}px,${y}px,0) rotate(${r}deg) scale(${sx},${sy})`};
 const xy=i=>{const r=i>>3,f=i&7;return flip?[(7-f)*sz,(7-r)*sz]:[f*sz,r*sz]};
 const sqe=i=>$('board').querySelector(`[data-i="${i}"]`);
-const pb=()=>{bossEl.style.transform=`translate3d(${bx*sz+jx+ox}px,${by*sz+jy+oy+fy}px,0) rotate(${orr}deg) scale(${bs*os})`};
+/* La Quimera se dibuja más grande (×1.3); se desplaza lo justo para que sus alas no salgan del tablero */
+const bossK=()=>BM&&S&&S.boss&&S.boss.type==='chimera'?1.3:1;
+const bossSh=()=>{const k=bossK();if(k===1)return 0;const h=1.5*k,c=bx+1.5;return(Math.min(Math.max(c,h),8-h)-c)*sz};
+const pb=()=>{bossEl.style.transform=`translate3d(${bx*sz+jx+ox+bossSh()}px,${by*sz+jy+oy+fy}px,0) rotate(${orr}deg) scale(${bs*os*bossK()})`};
 /* Cámara (zoom/sacudida suave del tablero completo) */
 const cam={x:0,y:0,s:1,ox:50,oy:50};
 const camA=()=>{const w=$('bwrap').style;w.transformOrigin=cam.ox+'% '+cam.oy+'%';w.transform=(cam.s===1&&!cam.x&&!cam.y)?'':`translate3d(${cam.x}px,${cam.y}px,0) scale(${cam.s})`};
@@ -177,16 +180,69 @@ function death3(){const[cx,cy]=bc(),N=46,TB=.6,
    octa([cx+o.d[0]*Rr,cy+o.d[1]*Rr*.85+w*w*sz*1.2,o.d[2]*Rr],[t*6+o.k,t*5,o.k],sz*o.s*(t<TB?.6+.4*im:1-w*.9),o.c,t<TB?.3+.7*im:1-w*w)});
   if(t>=TB-.04&&w<.5){const f=1-w*2,g=ctx.createRadialGradient(cx,cy,0,cx,cy,sz*4);g.addColorStop(0,`rgba(255,255,255,${f})`);g.addColorStop(1,'rgba(255,140,30,0)');ctx.globalAlpha=1;ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,sz*4,0,6.3);ctx.fill()}
   if(t>=TB)for(let i=0;i<3;i++){const uu=cl(w*1.3-i*.15);ring3([cx,cy,0],[1.1+i*.3,i*.5,0],sz*(.5+7*uu),'#ffb020',8*(1-uu)+1,1-uu)}})}
+/* --- 4. QUIMERA: animaciones 3D propias (alas, cola-aguijón, cabeza/ojo, plumas) --- */
+const CCOL={wing:[192,75,255],stab:[255,59,107],spin:[255,42,26],gust:[125,227,255]},
+cpos=(a,b)=>{const k=bossK();return[(bx+1.5)*sz+bossSh()+jx+ox+a*sz*k,(by+1.5)*sz+jy+oy+fy+b*sz*k]},
+cellc=i=>{const[x,y]=xy(i);return[x+sz/2,y+sz/2]},
+pr3=(x,y,z,o)=>{const f=F(),k=f/Math.max(f*.25,f+z);return[o[0]+(x-o[0])*k,o[1]+(y-o[1])*k,k]},
+ln=(a,b,col,lw,al)=>{ctx.globalAlpha=al;ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()};
+/* Zarpazo de alas: abanicos de plumas-cuchilla que se alzan y barren en diagonal, en perspectiva */
+function chWing3(tg){const c=CCOL.wing,L=sz*3.1,bl=(len,w)=>[[0,-w],[len*.5,-w*1.7-len*.07],[len,0],[len*.5,w*.7],[0,w]],fe=[[1,.18],[.86,-.2],[.7,-.52]];
+ return run(780,t=>{ctx.globalCompositeOperation='lighter';
+  for(const s of[1,-1]){const O=cpos(s*.1,-.3);
+   for(let k=4;k>=0;k--){const u=ease(cl(t*1.45-k*.05)),a=Math.sin(Math.PI*cl(t*1.1))*(k?.2:.9),rz=s*(-1.2+2*u);
+    fe.forEach(([l0,ex])=>shape(bl(L*l0,sz*.2).map(([x,y])=>[x*s,y,0]),[O[0],O[1],0],[.55,s*.35,rz+s*ex],rgb(k?c:[255,225,255],k?.6:1),'#fff',a,k?1:2))}}
+  if(t>.5){const w=(t-.5)*2;tg.forEach((i,j)=>{const[x,y]=cellc(i),u=cl(w*1.4-j*.02);ring3([x,y,0],[1.2,0,0],sz*(.1+.45*u),rgb(c),3*(1-u)+1,1-u)})}})}
+/* Estocada de cola: la cola se enrosca hacia la cámara, restalla contra el objetivo y clava el aguijón */
+function chStab3(tg){const c=CCOL.stab,B=S.boss,dB=j=>Math.hypot((j>>3)-(B.r+1),(j&7)-(B.c+1)),
+ T0=(B.ct!=null&&tg.includes(B.ct))?B.ct:tg.reduce((a,i)=>dB(i)>dB(a)?i:a,tg[0]),T=cellc(T0),sd=T[0]<cpos(0,0)[0]?-1:1;
+ return run(1000,t=>{const base=cpos(0,.42),tip0=cpos(0,1.05),tipC=cpos(-sd*1.25,-.55),a=cl(t/.4),b=cl((t-.4)/.2);let tip,tz;
+  if(t<.4){const e=ease(a);tip=[tip0[0]+(tipC[0]-tip0[0])*e,tip0[1]+(tipC[1]-tip0[1])*e];tz=-sz*1.8*e}
+  else{const e=b*b*b;tip=[tipC[0]+(T[0]-tipC[0])*e,tipC[1]+(T[1]-tipC[1])*e];tz=-sz*1.8*(1-e)}
+  const fade=t>.62?1-cl((t-.62)/.38):1,up=t<.4?1:1-b,cx=[(base[0]+tip[0])/2+(t<.4?sd*sz*.6:0),Math.min(base[1],tip[1])-sz*.9*up,tz*.5-sz*.8*up],P=[],N=14;
+  for(let j=0;j<=N;j++){const v=j/N,q=1-v;P.push(pr3(q*q*base[0]+2*q*v*cx[0]+v*v*tip[0],q*q*base[1]+2*q*v*cx[1]+v*v*tip[1],2*q*v*cx[2]+v*v*tz,base))}
+  ctx.globalCompositeOperation='source-over';
+  for(let j=0;j<N;j++){const v=j/N,k=(P[j][2]+P[j+1][2])/2;ln(P[j],P[j+1],'rgb(70,24,96)',sz*(.26-.15*v)*k,fade);ln(P[j],P[j+1],rgb(c,.9),sz*(.07-.04*v)*k,fade*.9)}
+  const q0=P[N-1],q1=P[N],ang=Math.atan2(q1[1]-q0[1],q1[0]-q0[0]),k=q1[2];
+  ctx.save();ctx.translate(q1[0],q1[1]);ctx.rotate(ang);ctx.globalAlpha=fade;ctx.fillStyle=rgb([255,236,240]);ctx.strokeStyle=rgb(c);ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(-sz*.1*k,-sz*.16*k);ctx.lineTo(sz*.5*k,0);ctx.lineTo(-sz*.1*k,sz*.16*k);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  ctx.globalCompositeOperation='lighter';
+  if(t>.4&&t<.64)ln(tipC,tip,rgb(c),3,.6*(1-b));
+  if(t>=.58){const w=(t-.58)/.42;ring3([T[0],T[1],0],[1.2,0,0],sz*(.2+1.3*w),rgb(c),5*(1-w)+1,1-w);spray(T[0],T[1],w,8,sz*1.2,c,sz*.1);
+   tg.forEach(i=>{const[x,y]=cellc(i);ring3([x,y,0],[1.2,0,0],sz*(.1+.4*w),'#ffd0dc',2,(1-w)*.8)})}})}
+/* Descarga giratoria: haces finos que salen del ojo girando con la cabeza + anillos en perspectiva + columnas sobre las casillas */
+function chSpin3(tg){const c=CCOL.spin,rc=rgb(c);
+ return run(900,t=>{ctx.globalCompositeOperation='lighter';const E=cpos(0,-.68),C=cpos(0,0),a=Math.sin(Math.PI*cl(t*1.08));
+  for(let i=0;i<6;i++){const g=i/6*6.2832+t*9,len=sz*(1.2+3.6*ease(cl(t*1.4)));
+   ln(E,[E[0]+Math.cos(g)*len,E[1]+Math.sin(g)*len*.8],rc,2.2,a*.9);ln(E,[E[0]+Math.cos(g)*len*.7,E[1]+Math.sin(g)*len*.56],'#ffd2c8',1,a)}
+  for(let i=0;i<3;i++){const u=cl(t*1.3-i*.14);ring3([C[0],C[1]+sz*.5,0],[1.05,0,t*2+i],sz*(.8+3.4*u),rc,3*(1-u)+1,(1-u)*a)}
+  if(t>.4){const w=cl((t-.4)/.5);tg.forEach((i,j)=>{const[x,y]=cellc(i),u=cl(w*1.5-j*.015),h=sz*1.6*Math.sin(u*Math.PI);
+   ln([x,y],[x,y-h],rc,2,.9);ln([x,y],[x,y-h*.8],'#fff',1,.9);dot([x,y-h],sz*.06,'#fff',.9*Math.sin(u*Math.PI));ring3([x,y,0],[1.2,0,0],sz*(.12+.34*u),rc,2,1-u)})}})}
+/* Vendaval de plumas: plumas girando en 3D salen de las alas hacia cada fila empujada */
+function chGust3(tg){const c=CCOL.gust,rows=[...new Set(tg.map(i=>i>>3))],O=cpos(0,.3),fe=[[-.34,0],[0,-.09],[.34,0],[0,.09]].map(([a,b])=>[a*sz,b*sz*1.6,0]);
+ return run(820,t=>{const a=Math.sin(Math.PI*t);ctx.globalCompositeOperation='lighter';
+  rows.forEach(r=>{const y=xy(r*8)[1]+sz/2;for(let k=0;k<3;k++)ln([0,y+(k-1)*sz*.2],[sz*8*ease(cl(t*1.5-k*.05)),y+(k-1)*sz*.2],rgb(c),1.5,a*.55)});
+  ctx.globalCompositeOperation='source-over';
+  rows.forEach((r,ri)=>{for(let f=0;f<8;f++){const k=ri*8+f,u=ease(cl(t*1.5-f*.04)),[x1,y1]=cellc(r*8+f),x=O[0]+(x1-O[0])*u,y=O[1]+(y1-O[1])*u,z=-sz*2.2*Math.sin(Math.PI*u);
+   shape(fe,[x,y,z],[u*9+k,u*7,k*.7],rgb([235,250,255]),rgb(c),(1-Math.abs(u-.5)*.4)*(t<.85?1:1-(t-.85)/.15),1.5)}});
+  ctx.globalCompositeOperation='lighter';
+  if(t>.55){const w=(t-.55)/.45;tg.forEach(i=>{const[x,y]=cellc(i);ring3([x,y,0],[1.2,0,0],sz*(.1+.45*w),'#bff3ff',3*(1-w)+1,1-w)})}})}
+/* Carga previa de cada ataque propio: anillos orbitales y chispas que convergen en la Quimera */
+function chCharge3(K){const rc=rgb(CCOL[K]);
+ return run(520,t=>{ctx.globalCompositeOperation='lighter';const C=cpos(0,0),a=Math.sin(Math.PI*t);
+  for(let i=0;i<2;i++)ring3([C[0],C[1],0],[1+i*.4,t*4+i,t*3],sz*(2.4-1.6*t+i*.5),rc,3,a*.8);
+  for(let k=0;k<10;k++){const g=k/10*6.2832+t*5,r=sz*(2.6-2*t);dot([C[0]+Math.cos(g)*r,C[1]+Math.sin(g)*r*.7],sz*.06,rc,a)}})}
+const CHK=['wing','stab','spin','gust'];
 /* --- enganches (envuelven las funciones existentes) --- */
 const _st=strike;strike=async function(i,w){
  try{if(w==='sw')wait(150).then(blade3);if(w==='ar')arrow3(i)}catch(e){}
  return _st(i,w)};
 const _hf=hammerFx;hammerFx=function(){return Promise.all([_hf(),hammer3()])};
 const _aa3=atkAnim;atkAnim=async function(tg,tk){let p=null;
- try{if(tk==='col'||tk==='diag')p=lines3(tg,tk);else if(tk==='meteor')p=meteors3(tg);else if(tk==='sweep'||tk==='push')p=rows3(tg,tk)}catch(e){}
+ try{if(tk==='wing')p=chWing3(tg);else if(tk==='stab')p=chStab3(tg);else if(tk==='spin')p=chSpin3(tg);else if(tk==='gust')p=chGust3(tg);else if(tk==='col'||tk==='diag')p=lines3(tg,tk);else if(tk==='meteor')p=meteors3(tg);else if(tk==='sweep'||tk==='push')p=rows3(tg,tk)}catch(e){}
  await Promise.all([p,_aa3(tg,tk)])};
 const _wc3=warnCine;warnCine=async function(T,K){let p=null;const B=S&&S.boss;
- try{if(B&&B.fin)p=fin3(T)}catch(e){}
+ try{if(B&&B.fin)p=fin3(T);else if(CHK.includes(K))p=chCharge3(K)}catch(e){}
  await Promise.all([p,_wc3(T,K)])};
 const _pf3=phaseFx;phaseFx=async function(){const B=S&&S.boss;let p=null;
  try{if(B&&B.hp>0){const d=!B.dsp&&B.hp<=B.max*.15,np=phs(B)>B.ph;

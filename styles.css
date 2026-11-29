@@ -81,3 +81,19 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{padding:4px;tex
 #boss[data-dsp="1"]:not(.hit):not(.sh):not(.cast){animation:dsp .45s ease-in-out infinite alternate}
 @keyframes dsp{from{filter:drop-shadow(0 0 14px #ff2a1a) drop-shadow(0 3px 3px #0008)}to{filter:drop-shadow(0 0 30px #f00) drop-shadow(0 0 10px #ffd0d0) drop-shadow(0 3px 3px #0008)}}
 #bwrap.dsp #board{box-shadow:0 0 0 3px #ff2a1a99,0 2px 22px #ff2a1acc}
+/* Quimera: halo contenido para que los rayos de los ojos se vean finos y nítidos */
+#boss[data-type="chimera"]:not(.hit):not(.sh):not(.cast){filter:drop-shadow(0 5px 4px #0009)}
+#boss[data-type="chimera"][data-ph="1"]:not(.hit):not(.sh):not(.cast){filter:drop-shadow(0 0 4px #6a5acd99) drop-shadow(0 5px 4px #0009)}
+#boss[data-type="chimera"][data-ph="2"]:not(.hit):not(.sh):not(.cast){filter:drop-shadow(0 0 5px #f59e0bbb) drop-shadow(0 5px 4px #0009)}
+#boss[data-type="chimera"][data-ph="3"]:not(.hit):not(.sh):not(.cast){filter:drop-shadow(0 0 6px #ff2a1acc) drop-shadow(0 5px 4px #0009)}
+#boss[data-type="chimera"][data-dsp="1"]:not(.hit):not(.sh):not(.cast){animation-name:dspc}
+@keyframes dspc{from{filter:drop-shadow(0 0 5px #ff2a1a) drop-shadow(0 5px 4px #0009)}to{filter:drop-shadow(0 0 10px #f00) drop-shadow(0 5px 4px #0009)}}
+/* Quimera: estado legible de la IA (acecho / investiga / presiona / postura / frenesí) */
+#ai{margin:4px 0;padding:6px 10px;border-radius:10px;font-size:.78rem;font-weight:700;line-height:1.3;background:#8883;border:2px solid #8884;transition:background .3s,border-color .3s}
+#ai[data-st="acecho"]{border-color:#6a5acd99}
+#ai[data-st="investiga"]{border-color:#f59e0bcc;background:#f59e0b22}
+#ai[data-st="presiona"]{border-color:#ff7a3acc;background:#ff7a3a26}
+#ai[data-st="cambia"]{border-color:#b030ffcc;background:#b030ff22}
+#ai[data-st="frenesi"]{border-color:#ff2a1add;background:#ff2a1a30;animation:aip .8s ease-in-out infinite alternate}
+@keyframes aip{to{background:#ff2a1a55}}
+.sq.iz{outline:2px dashed #ff9d4acc;outline-offset:-3px}

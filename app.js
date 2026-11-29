@@ -9,7 +9,7 @@ $('dfs').innerHTML=Object.entries(DIFF).map(([k,d])=>`<label class="df"><input t
 /* ===== Flujo ===== */
 function common(){
  hist=[];log=[];sel=null;lm=[];over=false;pend=null;flip=false;busy=0;T0=Date.now();tfin=0;
- ox=oy=orr=0;os=bs=1;fy=0;jx=jy=0;chimLook=-1;cam.s=1;cam.x=cam.y=0;camA();
+ ox=oy=orr=0;os=bs=1;fy=0;jx=jy=0;chimLook=-1;chimFx=null;$('ai').hidden=true;cam.s=1;cam.x=cam.y=0;camA();
  $('menu').hidden=true;$('game').hidden=false;
  bossEl.hidden=!BM;bossEl.innerHTML=BM?bossMarkup(S.boss.type):'';bossEl.dataset.type=BM?S.boss.type:'';
  bossEl.style.opacity='';bossEl.dataset.dsp=0;$('bwrap').classList.remove('dsp');
@@ -80,7 +80,7 @@ function render(){
   if(lm.includes(i))cls+=' lm';if(i===sel)cls+=' sel';
   if((chk&&i===k&&!S.win)||(S.win&&p&&p.t==='K'&&p.c!==S.win))cls+=' chk';
   if(mv)cls+=mv.cap?' cp':' mv';
-  if(BM&&B.tg.includes(i))cls+=B.tk==='push'?' tp':' tg';
+  if(BM&&B.tg.includes(i))cls+=B.tk==='push'||B.tk==='gust'?' tp':' tg';
   if(BM){if(B.cz.includes(i))cls+=' tc';if(B.sm.includes(i))cls+=' ts';if(B.cur[i]>0)cls+=' cu';if(p&&p.g)cls+=' gd';if(B.ab==='st'&&B.sp!=null&&!p&&Math.max(Math.abs((i>>3)-(B.sp>>3)),Math.abs((i&7)-(B.sp&7)))===1&&!cu(S,i))cls+=' mv'}
   let c='';
   if(p&&p.t!=='X')c=`<span${'SCDZ'.includes(p.t)?'>'+pcSVG(p.t,p.c,p.n):` class="pc ${p.c}${p.corrupt?' cr':''}">${GL[p.t]}`}</span>`;
