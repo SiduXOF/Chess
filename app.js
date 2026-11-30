@@ -9,7 +9,7 @@ $('dfs').innerHTML=Object.entries(DIFF).map(([k,d])=>`<label class="df"><input t
 /* ===== Flujo ===== */
 function common(){
  hist=[];log=[];sel=null;lm=[];over=false;pend=null;flip=false;busy=0;T0=Date.now();tfin=0;
- ox=oy=orr=0;os=bs=1;fy=0;jx=jy=0;chimLook=-1;chimFx=null;$('ai').hidden=true;cam.s=1;cam.x=cam.y=0;camA();
+ ox=oy=orr=0;os=bs=1;fy=0;jx=jy=0;chimLook=-1;chimFx=null;$('ai').hidden=true;$('bwrap').classList.remove('tns');$('bwrap').style.setProperty('--tn',0);cam.s=1;cam.x=cam.y=0;camA();
  $('menu').hidden=true;$('game').hidden=false;
  bossEl.hidden=!BM;bossEl.innerHTML=BM?bossMarkup(S.boss.type):'';bossEl.dataset.type=BM?S.boss.type:'';
  bossEl.style.opacity='';bossEl.dataset.dsp=0;$('bwrap').classList.remove('dsp');
@@ -71,7 +71,7 @@ function render(){
   bossEl.classList.toggle('hit',sel!=null&&(moves.some(m=>m.from===sel&&S.b[m.to]&&S.b[m.to].t==='X')||(B.arm==='ar'&&aligned(sel))));
   $('dm').disabled=busy||over||B.cd>0||!!B.dm;$('dm').textContent=B.dm?'⚡ Activo':B.cd>0?`⚡ Doble mov. (${B.cd})`:'⚡ Doble movimiento';
   $('wp').innerHTML=WP.map(([w,l])=>`<button class="${B.arm===w?'':'g'}" data-w="${w}"${busy||over||B.wc[w]>0?' disabled':''}>${l}${B.wc[w]>0?` (${B.wc[w]})`:''}</button>`).join('');
-  bossEl.dataset.ph=B.ph;$('ab').innerHTML=AB.map(([a,l])=>`<button class="${B.ab===a?'':'g'}" data-a="${a}"${busy||over||B.ac[a]>0?' disabled':''}>${l}${B.ac[a]>0?` (${B.ac[a]})`:''}</button>`).join('')}
+  bossEl.dataset.ph=B.ph;$('hp').dataset.ph=B.ph;$('ab').innerHTML=AB.map(([a,l])=>`<button class="${B.ab===a?'':'g'}" data-a="${a}"${busy||over||B.ac[a]>0?' disabled':''}>${l}${B.ac[a]>0?` (${B.ac[a]})`:''}</button>`).join('')}
  else $('info').innerHTML=S.b.filter(p=>p&&p.t==='S').map(p=>`🐌 Caracol ${p.c==='w'?'blanco':'negro'}: ${p.n===1?'¡avanza tras su próxima jugada!':p.n+' jugadas para avanzar'}`).join('<br>');
  let h='';
  for(let rr=0;rr<8;rr++)for(let ff=0;ff<8;ff++){
@@ -81,7 +81,7 @@ function render(){
   if((chk&&i===k&&!S.win)||(S.win&&p&&p.t==='K'&&p.c!==S.win))cls+=' chk';
   if(mv)cls+=mv.cap?' cp':' mv';
   if(BM&&B.tg.includes(i))cls+=B.tk==='push'||B.tk==='gust'?' tp':' tg';
-  if(BM){if(B.cz.includes(i))cls+=' tc';if(B.sm.includes(i))cls+=' ts';if(B.cur[i]>0)cls+=' cu';if(p&&p.g)cls+=' gd';if(B.ab==='st'&&B.sp!=null&&!p&&Math.max(Math.abs((i>>3)-(B.sp>>3)),Math.abs((i&7)-(B.sp&7)))===1&&!cu(S,i))cls+=' mv'}
+  if(BM){if(B.cz.includes(i))cls+=' tc';if(B.sm.includes(i))cls+=' ts';if(B.cur[i]>0)cls+=' cu';if(p&&p.g)cls+=' gd';if(p&&p.c==='w'&&B.tg.includes(i))cls+=' hz';if(p&&p.corrupt)cls+=' cx';if(B.ab==='st'&&B.sp!=null&&!p&&Math.max(Math.abs((i>>3)-(B.sp>>3)),Math.abs((i&7)-(B.sp&7)))===1&&!cu(S,i))cls+=' mv'}
   let c='';
   if(p&&p.t!=='X')c=`<span${'SCDZ'.includes(p.t)?'>'+pcSVG(p.t,p.c,p.n):` class="pc ${p.c}${p.corrupt?' cr':''}">${GL[p.t]}`}</span>`;
   if(ff===0)c+=`<em class="co rk">${flip?rr+1:8-rr}</em>`;

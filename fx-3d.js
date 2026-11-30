@@ -6,10 +6,12 @@ const mk=(c,w,h,html='')=>{const e=document.createElement('div');e.className=c;e
 const put=(e,x,y,r=0,sx=1,sy=sx)=>{e.style.transform=`translate3d(${x}px,${y}px,0) rotate(${r}deg) scale(${sx},${sy})`};
 const xy=i=>{const r=i>>3,f=i&7;return flip?[(7-f)*sz,(7-r)*sz]:[f*sz,r*sz]};
 const sqe=i=>$('board').querySelector(`[data-i="${i}"]`);
-/* La Quimera se dibuja más grande (×1.3); se desplaza lo justo para que sus alas no salgan del tablero */
-const bossK=()=>BM&&S&&S.boss&&S.boss.type==='chimera'?1.3:1;
+/* La Quimera se dibuja mucho más grande (×1.5); se desplaza lo justo para que sus alas no salgan del tablero */
+const bossK=()=>BM&&S&&S.boss&&S.boss.type==='chimera'?1.5:1;
 const bossSh=()=>{const k=bossK();if(k===1)return 0;const h=1.5*k,c=bx+1.5;return(Math.min(Math.max(c,h),8-h)-c)*sz};
-const pb=()=>{bossEl.style.transform=`translate3d(${bx*sz+jx+ox+bossSh()}px,${by*sz+jy+oy+fy}px,0) rotate(${orr}deg) scale(${bs*os*bossK()})`};
+/* desplazamiento vertical: evita que las alas/cabeza de la Quimera salgan por arriba del tablero */
+const bossShY=()=>{const k=bossK();return k===1?0:Math.max(0,1.12*k-(by+1.5))*sz};
+const pb=()=>{bossEl.style.transform=`translate3d(${bx*sz+jx+ox+bossSh()}px,${by*sz+jy+oy+fy+bossShY()}px,0) rotate(${orr}deg) scale(${bs*os*bossK()})`};
 /* Cámara (zoom/sacudida suave del tablero completo) */
 const cam={x:0,y:0,s:1,ox:50,oy:50};
 const camA=()=>{const w=$('bwrap').style;w.transformOrigin=cam.ox+'% '+cam.oy+'%';w.transform=(cam.s===1&&!cam.x&&!cam.y)?'':`translate3d(${cam.x}px,${cam.y}px,0) scale(${cam.s})`};
@@ -181,8 +183,8 @@ function death3(){const[cx,cy]=bc(),N=46,TB=.6,
   if(t>=TB-.04&&w<.5){const f=1-w*2,g=ctx.createRadialGradient(cx,cy,0,cx,cy,sz*4);g.addColorStop(0,`rgba(255,255,255,${f})`);g.addColorStop(1,'rgba(255,140,30,0)');ctx.globalAlpha=1;ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,sz*4,0,6.3);ctx.fill()}
   if(t>=TB)for(let i=0;i<3;i++){const uu=cl(w*1.3-i*.15);ring3([cx,cy,0],[1.1+i*.3,i*.5,0],sz*(.5+7*uu),'#ffb020',8*(1-uu)+1,1-uu)}})}
 /* --- 4. QUIMERA: animaciones 3D propias (alas, cola-aguijón, cabeza/ojo, plumas) --- */
-const CCOL={wing:[192,75,255],stab:[255,59,107],spin:[255,42,26],gust:[125,227,255]},
-cpos=(a,b)=>{const k=bossK();return[(bx+1.5)*sz+bossSh()+jx+ox+a*sz*k,(by+1.5)*sz+jy+oy+fy+b*sz*k]},
+const CCOL={wing:[192,75,255],stab:[255,59,107],spin:[255,42,26],gust:[125,227,255],beam:[255,42,26]},
+cpos=(a,b)=>{const k=bossK();return[(bx+1.5)*sz+bossSh()+jx+ox+a*sz*k,(by+1.5)*sz+jy+oy+fy+bossShY()+b*sz*k]},
 cellc=i=>{const[x,y]=xy(i);return[x+sz/2,y+sz/2]},
 pr3=(x,y,z,o)=>{const f=F(),k=f/Math.max(f*.25,f+z);return[o[0]+(x-o[0])*k,o[1]+(y-o[1])*k,k]},
 ln=(a,b,col,lw,al)=>{ctx.globalAlpha=al;ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()};
@@ -192,6 +194,8 @@ function chWing3(tg){const c=CCOL.wing,L=sz*3.1,bl=(len,w)=>[[0,-w],[len*.5,-w*1
   for(const s of[1,-1]){const O=cpos(s*.1,-.3);
    for(let k=4;k>=0;k--){const u=ease(cl(t*1.45-k*.05)),a=Math.sin(Math.PI*cl(t*1.1))*(k?.2:.9),rz=s*(-1.2+2*u);
     fe.forEach(([l0,ex])=>shape(bl(L*l0,sz*.2).map(([x,y])=>[x*s,y,0]),[O[0],O[1],0],[.55,s*.35,rz+s*ex],rgb(k?c:[255,225,255],k?.6:1),'#fff',a,k?1:2))}}
+  /* arcos de barrido (medias lunas) que acompañan a cada ala */
+  for(const s of[1,-1]){const O=cpos(s*.1,-.3);for(let k=0;k<3;k++){const u=ease(cl(t*1.45-k*.07)),a=Math.sin(Math.PI*cl(t*1.1))*(.9-k*.25),c0=s>0?-1.2+2*u:Math.PI+1.2-2*u;arc3([O[0],O[1],0],[.55,0,0],L*(.8+k*.12),c0-s*.9,c0,'#fff',2.6-k*.7,a)}}
   if(t>.5){const w=(t-.5)*2;tg.forEach((i,j)=>{const[x,y]=cellc(i),u=cl(w*1.4-j*.02);ring3([x,y,0],[1.2,0,0],sz*(.1+.45*u),rgb(c),3*(1-u)+1,1-u)})}})}
 /* Estocada de cola: la cola se enrosca hacia la cámara, restalla contra el objetivo y clava el aguijón */
 function chStab3(tg){const c=CCOL.stab,B=S.boss,dB=j=>Math.hypot((j>>3)-(B.r+1),(j&7)-(B.c+1)),
@@ -232,21 +236,59 @@ function chCharge3(K){const rc=rgb(CCOL[K]);
  return run(520,t=>{ctx.globalCompositeOperation='lighter';const C=cpos(0,0),a=Math.sin(Math.PI*t);
   for(let i=0;i<2;i++)ring3([C[0],C[1],0],[1+i*.4,t*4+i,t*3],sz*(2.4-1.6*t+i*.5),rc,3,a*.8);
   for(let k=0;k<10;k++){const g=k/10*6.2832+t*5,r=sz*(2.6-2*t);dot([C[0]+Math.cos(g)*r,C[1]+Math.sin(g)*r*.7],sz*.06,rc,a)}})}
-const CHK=['wing','stab','spin','gust'];
+/* arco 3D (media luna) y rayas radiales de impacto */
+const arc3=(o,r,rad,a0,a1,col,lw,a)=>{ctx.globalAlpha=a;ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.lineCap='round';ctx.beginPath();
+ for(let i=0;i<=24;i++){const g=a0+(a1-a0)*i/24,q=Pj([Math.cos(g)*rad,Math.sin(g)*rad,0],o,r);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])}ctx.stroke()},
+streaks=(x,y,t,n,len,col,seed=0)=>{for(let k=0;k<n;k++){const g=k/n*6.2832+seed+Math.sin(k*3.1)*.2,e=ease(cl(t*1.4)),r0=len*(.18+.55*e),r1=len*(.3+.7*e);
+ ln([x+Math.cos(g)*r0,y+Math.sin(g)*r0],[x+Math.cos(g)*r1,y+Math.sin(g)*r1],col,1.5+2.2*(1-t),Math.max(0,1-t*1.15))}};
+/* Impacto de arma/martillo más marcado: rayas radiales, anillos inclinados y media luna de choque */
+function hit3(d,w){const[cx,cy]=bc(),big=d>=45||!!w,c=w==='ar'?[255,210,120]:w==='ha'?[255,176,32]:w==='sw'?[190,225,255]:[255,255,255],cs=rgb(c);
+ return run(big?620:440,t=>{ctx.globalCompositeOperation='lighter';streaks(cx,cy,t,big?16:9,sz*(big?3.2:2.2),cs);
+  for(let i=0;i<(big?3:2);i++){const u=cl(t*1.3-i*.12);ring3([cx,cy,0],[1.1+i*.25,i*.4,t*2],sz*(.3+(big?3:2)*u),cs,4*(1-u)+1,(1-u)*.9)}
+  if(big)arc3([cx,cy,0],[.9,0,0],sz*(1+2*t),-1.2+t*2,1.2+t*2,cs,3,1-t)})}
+/* Mirada del Abismo: láseres finos del ojo hacia cada trayectoria, con anillos en perspectiva a lo largo del haz */
+function chBeam3(tg){const rc=rgb(CCOL.beam),E=cpos(0,-.68),Bz=new Map();
+ tg.forEach(i=>{const p=cellc(i),g=Math.round(Math.atan2(p[1]-E[1],p[0]-E[0])*12),d=Math.hypot(p[0]-E[0],p[1]-E[1]),q=Bz.get(g);if(!q||d>q.d)Bz.set(g,{p,d})});
+ const L=[...Bz.values()].sort((a,b)=>b.d-a.d).slice(0,9);
+ return run(900,t=>{ctx.globalCompositeOperation='lighter';const E2=cpos(0,-.68),g=ease(cl(t*2.2)),a=t<.7?1:1-(t-.7)/.3,pu=.85+.15*Math.sin(t*50);
+  L.forEach(({p},k)=>{const x=E2[0]+(p[0]-E2[0])*g,y=E2[1]+(p[1]-E2[1])*g;ln(E2,[x,y],rc,3.2,.55*a*pu);ln(E2,[x,y],'#ffe2dc',1.2,a*pu);
+   for(let j=1;j<=4;j++){const v=cl(g*j/4-.02);if(v>0)ring3([E2[0]+(p[0]-E2[0])*v,E2[1]+(p[1]-E2[1])*v,0],[1.05,0,t*3+k],sz*(.12+.1*j)*(1-t*.3),rc,1.5,.7*a)}
+   if(g>=1){const w=cl((t-.45)/.55);ring3([p[0],p[1],0],[1.2,0,0],sz*(.12+.5*w),rc,3*(1-w)+1,1-w)}});
+  if(t>.4){const w=cl((t-.4)/.6);tg.forEach(i=>{const[x,y]=cellc(i);ring3([x,y,0],[1.2,0,0],sz*(.08+.3*w),'#ffd0c8',1.5,(1-w)*.8)})}
+  dot(E2,sz*.12,'#fff',a*.9)})}
+/* Cambio de fase / Desesperación de la Quimera: anillos orbitales, plumas-cuchilla en espiral y rayos del ojo */
+function chShift3(np){const c=np>2?[255,42,26]:np===2?[255,176,32]:[155,107,255],cs=rgb(c),fe=[[0,-.1],[.5,-.22],[1,0],[.5,.12]].map(([a,b])=>[a*sz*1.4,b*sz*1.4,0]);
+ return run(1300,t=>{const C=cpos(0,0),E=cpos(0,-.68),a=Math.sin(Math.PI*t),u=ease(cl(t*1.3));ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<4;i++){const v=cl(t*1.25-i*.1);ring3([C[0],C[1],0],[1+i*.12,t*3+i,i*.9],sz*(1+3.4*v),cs,3*(1-v)+1,(1-v)*.9)}
+  ctx.globalCompositeOperation='source-over';
+  for(let k=0;k<10;k++){const g=k/10*6.2832+t*2,r=sz*(.6+2.6*u);shape(fe,[C[0]+Math.cos(g)*r,C[1]+Math.sin(g)*r*.75,-sz*u],[.6,u*4+k,g+u*3],rgb(c,.9),'#fff',a*.8,1.5)}
+  ctx.globalCompositeOperation='lighter';
+  for(let k=0;k<6;k++){const g=k/6*6.2832-t*3,len=sz*4*u;ln(E,[E[0]+Math.cos(g)*len,E[1]+Math.sin(g)*len*.9],cs,2,a*.9)}})}
+/* Derrota de la Quimera: los haces colapsan en el ojo y las plumas-cuchilla estallan hacia fuera */
+function chDeath3(){const fe=[[0,-.1],[.5,-.22],[1,0],[.5,.12]].map(([a,b])=>[a*sz*1.6,b*sz*1.6,0]),N=28,
+ Sd=Array.from({length:N},(_,k)=>({g:k/N*6.2832+Math.random()*.4,r:2+Math.random()*3.4,z:Math.random()*2-1,k}));
+ return run(2400,t=>{const C=cpos(0,0),E=cpos(0,-.68),w=cl((t-.3)/.7),u=ease(w);ctx.globalCompositeOperation='lighter';
+  if(t<.45){const q=ease(cl(t/.45));for(let k=0;k<8;k++){const g=k/8*6.2832+t*8,len=sz*(4.2*(1-q)+.1);ln(E,[E[0]+Math.cos(g)*len,E[1]+Math.sin(g)*len],'#ff2a1a',2,.9)}dot(E,sz*(.1+.5*q*(1-t)),'#fff',.9)}
+  ctx.globalCompositeOperation='source-over';
+  if(t>.3)Sd.forEach(o=>{const r=sz*(.4+o.r*u);shape(fe,[C[0]+Math.cos(o.g)*r,C[1]+Math.sin(o.g)*r*.8+w*w*sz*1.3,o.z*sz*u*2],[.5+o.k,u*6+o.k,o.g+u*5],rgb([60,40,90],1+o.k%3*.3),'#b07aff',1-w,1.2)});
+  ctx.globalCompositeOperation='lighter';
+  if(t>.3)for(let i=0;i<3;i++){const v=cl(w*1.3-i*.14);ring3([C[0],C[1],0],[1+i*.15,i*.6,0],sz*(.6+6*v),'#b07aff',5*(1-v)+1,1-v)}})}
+const CHK=['wing','stab','spin','gust','beam'];
 /* --- enganches (envuelven las funciones existentes) --- */
 const _st=strike;strike=async function(i,w){
  try{if(w==='sw')wait(150).then(blade3);if(w==='ar')arrow3(i)}catch(e){}
  return _st(i,w)};
 const _hf=hammerFx;hammerFx=function(){return Promise.all([_hf(),hammer3()])};
+const _hx3=hitFx;hitFx=function(d,w){let p=null;try{p=hit3(d,w)}catch(e){}return Promise.all([p,_hx3(d,w)])};
 const _aa3=atkAnim;atkAnim=async function(tg,tk){let p=null;
- try{if(tk==='wing')p=chWing3(tg);else if(tk==='stab')p=chStab3(tg);else if(tk==='spin')p=chSpin3(tg);else if(tk==='gust')p=chGust3(tg);else if(tk==='col'||tk==='diag')p=lines3(tg,tk);else if(tk==='meteor')p=meteors3(tg);else if(tk==='sweep'||tk==='push')p=rows3(tg,tk)}catch(e){}
+ try{if(tk==='wing')p=chWing3(tg);else if(tk==='stab')p=chStab3(tg);else if(tk==='spin')p=chSpin3(tg);else if(tk==='gust')p=chGust3(tg);else if(tk==='beam')p=chBeam3(tg);else if(tk==='col'||tk==='diag')p=lines3(tg,tk);else if(tk==='meteor')p=meteors3(tg);else if(tk==='sweep'||tk==='push')p=rows3(tg,tk)}catch(e){}
  await Promise.all([p,_aa3(tg,tk)])};
 const _wc3=warnCine;warnCine=async function(T,K){let p=null;const B=S&&S.boss;
  try{if(B&&B.fin)p=fin3(T);else if(CHK.includes(K))p=chCharge3(K)}catch(e){}
  await Promise.all([p,_wc3(T,K)])};
-const _pf3=phaseFx;phaseFx=async function(){const B=S&&S.boss;let p=null;
+const _pf3=phaseFx;phaseFx=async function(){const B=S&&S.boss;let p=null,q=null;
  try{if(B&&B.hp>0){const d=!B.dsp&&B.hp<=B.max*.15,np=phs(B)>B.ph;
-  if(d)p=core3([255,42,26],1.5);else if(np)p=core3(phs(B)===2?[255,176,32]:[255,42,26],1.15)}}catch(e){}
- await Promise.all([p,_pf3()])};
-const _dy3=dying;dying=async function(){await Promise.all([_dy3(),death3()])};
+  if(d)p=core3([255,42,26],1.5);else if(np)p=core3(phs(B)===2?[255,176,32]:[255,42,26],1.15);if((d||np)&&B.type==='chimera')q=chShift3(d?3:phs(B))}}catch(e){}
+ await Promise.all([p,q,_pf3()])};
+const _dy3=dying;dying=async function(){const B=S&&S.boss;let q=null;try{if(B&&B.type==='chimera')q=chDeath3()}catch(e){}await Promise.all([_dy3(),death3(),q])};
 }
